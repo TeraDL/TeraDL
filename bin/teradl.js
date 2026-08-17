@@ -23,4 +23,6 @@ if (missing.length > 0) {
   process.exit(1);
 }
 
-require('../src/cli.js');
+const { run } = require('../src/cli.js');
+
+run(process.argv.slice(2));

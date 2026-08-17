@@ -59,11 +59,6 @@ async function run(rawArgs) {
   }
 }
 
-// Only auto-run when invoked directly (as a CLI), not when required as a
-// library — e.g. `require('teradl/src/cli')` from another module or from
-// tests.
-if (require.main === module) {
-  run(process.argv.slice(2));
-}
+
 
 module.exports = { run, parseArgs };
