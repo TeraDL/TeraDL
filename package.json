@@ -1,6 +1,6 @@
 {
   "name": "teradl",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Download videos from Terabox share links to local MP4 files",
   "bin": {
     "teradl": "./bin/teradl.js"
