@@ -149,6 +149,6 @@ fetch with it.
 
 <div align="center">
 
-MIT © [Your Name](https://github.com/yourusername) — issues and PRs welcome
+MIT © [Abhay Khillare](https://github.com/abhvk) — issues and PRs welcome
 
 </div>
