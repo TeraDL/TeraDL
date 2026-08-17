@@ -1,0 +1,30 @@
+{
+  "name": "teradl",
+  "version": "1.0.0",
+  "description": "Download videos from Terabox share links to local MP4 files",
+  "bin": {
+    "teradl": "./bin/teradl.js"
+  },
+  "main": "src/cli.js",
+  "scripts": {
+    "postinstall": "playwright install chromium || echo \"\\nteradl: could not auto-install the Chromium browser. Run 'npx playwright install chromium' manually before using teradl.\\n\""
+  },
+  "engines": {
+    "node": ">=16"
+  },
+  "license": "MIT",
+  "keywords": [
+    "terabox",
+    "downloader",
+    "m3u8",
+    "hls"
+  ],
+  "dependencies": {
+    "axios": "^1.6.0",
+    "chalk": "^4.1.2",
+    "fluent-ffmpeg": "^2.1.2",
+    "m3u8-parser": "^7.1.0",
+    "node-fetch": "^2.7.0",
+    "playwright": "^1.44.0"
+  }
+}

@@ -1,0 +1,69 @@
+'use strict';
+
+const { logMessage } = require('./logger');
+const { fetchInitialVideoUrl } = require('./browser');
+const { resolveOutputFile } = require('./filename');
+const { listSegmentUrlsUntilRepeat } = require('./playlist');
+const { DEFAULT_REPEAT_COUNT, DEFAULT_MAX_ATTEMPTS } = require('./config');
+
+function parseArgs(rawArgs) {
+  let pageUrl = null;
+  let outputArg = null;
+  let id = null;
+
+  for (let i = 0; i < rawArgs.length; i++) {
+    const arg = rawArgs[i];
+    if (arg === '-o' || arg === '--output') {
+      outputArg = rawArgs[i + 1];
+      i++;
+    } else if (!pageUrl) {
+      pageUrl = arg;
+    } else if (id === null) {
+      id = arg;
+    }
+  }
+
+  return { pageUrl, outputArg, id: id || Date.now().toString() };
+}
+
+async function run(rawArgs) {
+  const { pageUrl, outputArg, id } = parseArgs(rawArgs);
+
+  if (!pageUrl) {
+    logMessage('❌ No URL provided.', 'error');
+    logMessage('Usage: teradl <terabox_video_url> [-o <output.mp4|directory>] [id]', 'info');
+    process.exitCode = 1;
+    return;
+  }
+
+  logMessage(`Using URL from command: ${pageUrl} (id: ${id})`, 'info');
+  if (outputArg) {
+    logMessage(`Explicit output target: ${outputArg}`, 'info');
+  }
+
+  try {
+    const { url: m3u8Url, title: pageTitle } = await fetchInitialVideoUrl(pageUrl);
+    if (!m3u8Url) {
+      logMessage('Failed to fetch M3U8 URL. Please check the page URL.', 'error');
+      process.exitCode = 1;
+      return;
+    }
+
+    const outputFile = resolveOutputFile(outputArg, pageTitle);
+    logMessage(`Output file: ${outputFile}`, 'info');
+
+    await listSegmentUrlsUntilRepeat(m3u8Url, DEFAULT_REPEAT_COUNT, DEFAULT_MAX_ATTEMPTS, outputFile);
+  } catch (error) {
+    logMessage(`Script failed: ${error.message}`, 'error');
+    process.exitCode = 1;
+  }
+}
+
+// Only auto-run when invoked directly (as a CLI), not when required as a
+// library — e.g. `require('teradl/src/cli')` from another module or from
+// tests.
+if (require.main === module) {
+  run(process.argv.slice(2));
+}
+
+module.exports = { run, parseArgs };
