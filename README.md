@@ -1,62 +1,154 @@
-# teradl
+<div align="center">
 
-Download videos from Terabox share links to a local MP4 file.
+# 📦 teradl
 
-## Install
+**Download videos from Terabox share links, straight from your terminal.**
+
+[![npm version](https://img.shields.io/npm/v/teradl.svg)](https://www.npmjs.com/package/teradl)
+[![npm downloads](https://img.shields.io/npm/dt/teradl.svg)](https://www.npmjs.com/package/teradl)
+[![license](https://img.shields.io/npm/l/teradl.svg)](./LICENSE)
+[![node](https://img.shields.io/node/v/teradl.svg)](https://nodejs.org)
+
+</div>
+
+---
+
+`teradl` grabs the streaming manifest behind a Terabox share link, pulls
+every segment, and stitches them into a single clean `.mp4` — no browser
+extension, no ad-laden "download" button hunting, no login.
 
 ```bash
-npm install
+teradl "https://www.terabox.app/sharing/link?surl=voVe-fyawXGJUBU2OSL4eg"
+```
+
+That's it. The file lands in your current folder, named after the video
+itself.
+
+---
+
+## ✨ Features
+
+| | |
+|---|---|
+| 🎬 **Smart filenames** | Output is named from the actual page title — not a generic `output.mp4` |
+| 📂 **Flexible output** | Save as a specific file, or drop into a target folder |
+| 🧵 **Parallel segment downloads** | All chunks fetch concurrently with live progress bars |
+| 🎞️ **Clean remux** | Segments are stream-copied via ffmpeg — no re-encoding, no quality loss |
+| 🪶 **No login, no API keys** | Just paste a public share link |
+| 🧩 **Modular internals** | Small, readable source files — easy to fork or extend |
+
+---
+
+## 🚀 Install
+
+```bash
+npm install -g teradl
+```
+
+That's all — `npm install` automatically downloads the headless Chromium
+browser `teradl` needs behind the scenes (via a `postinstall` step). If
+that download ever fails silently (e.g. flaky network), just run:
+
+```bash
 npx playwright install chromium
 ```
 
-To use as a global CLI command:
+### Requirements
+
+- **Node.js 16+**
+- **ffmpeg** available on your system `PATH` — [download here](https://ffmpeg.org/download.html) if you don't have it
+
+---
+
+## 📖 Usage
 
 ```bash
-npm install -g .
+teradl "<terabox-share-url>" [-o <file-or-folder>]
 ```
 
-## Usage
+<table>
+<tr><td>
 
+**Default — name from page title**
 ```bash
-# Default filename: taken from the Terabox page title, sanitized for the OS
 teradl "https://www.terabox.app/sharing/link?surl=..."
+```
+</td><td>
+Saves as <code>Movie_720p_x264.mp4</code> in the current folder
+</td></tr>
+<tr><td>
 
-# Explicit output filename
+**Custom filename**
+```bash
 teradl "https://www.terabox.app/sharing/link?surl=..." -o "my-movie.mp4"
+```
+</td><td>
+Saves exactly as <code>my-movie.mp4</code>
+</td></tr>
+<tr><td>
 
-# Explicit output directory (filename still comes from the page title)
+**Custom folder**
+```bash
 teradl "https://www.terabox.app/sharing/link?surl=..." -o "D:\Videos"
 ```
+</td><td>
+Saves into <code>D:\Videos\</code>, filename still from the title
+</td></tr>
+</table>
 
-If no `-o` is given, the output filename is derived from the share page's
-title (e.g. `Movie_720p_x264.mp4`), sanitized to be safe on the current OS
-(invalid characters stripped, reserved device names avoided, length capped).
+Filenames are automatically sanitized — invalid characters stripped,
+reserved Windows names avoided, length capped — so you never get a save
+error over a messy title.
 
-## FFmpeg
+---
 
-By default the package expects `ffmpeg` to be available on your system
-`PATH`. To point at a specific binary instead (e.g. on Windows if it isn't
-on `PATH`), set an environment variable before running:
+## ⚙️ Configuration
+
+If `ffmpeg` isn't on your `PATH`, point `teradl` at it directly:
 
 ```bash
-set TERADL_FFMPEG_PATH=E:\Tools\ffmpeg\bin\ffmpeg.exe
-teradl "https://www.terabox.app/sharing/link?surl=..."
+# Windows (PowerShell)
+$env:TERADL_FFMPEG_PATH = "E:\Tools\ffmpeg\bin\ffmpeg.exe"
+
+# macOS/Linux
+export TERADL_FFMPEG_PATH=/usr/local/bin/ffmpeg
 ```
 
-## Project layout
+---
+
+## 🧱 How it works
+
+1. **Playwright** opens the share link headlessly and intercepts the
+   HLS (`.m3u8`) streaming request Terabox's player makes internally.
+2. The manifest is polled until every segment group has appeared enough
+   times to be confident the full playlist has surfaced.
+3. Segments are downloaded **in parallel**, each with its own progress bar.
+4. **ffmpeg** concatenates and stream-copies them into one `.mp4` — fast,
+   because nothing is re-encoded.
 
 ```
-bin/teradl.js       CLI shebang entry point
-src/cli.js           Argument parsing + orchestration
-src/browser.js        Playwright: locate the M3U8 stream URL + page title
-src/playlist.js       M3U8 polling/parsing, segment URL collection
-src/downloader.js     Segment downloads, progress bars, ffmpeg concat
-src/filename.js        Filename sanitization, title cleanup, output path
-src/logger.js          Colored/timestamped console logging
-src/config.js          FFmpeg path + polling defaults
+bin/teradl.js      CLI entry point
+src/cli.js          Argument parsing + orchestration
+src/browser.js       Locates the stream URL + page title
+src/playlist.js      Manifest polling & segment collection
+src/downloader.js    Parallel downloads, progress, ffmpeg remux
+src/filename.js       Title cleanup & filename sanitization
+src/logger.js          Colored, timestamped console output
+src/config.js           ffmpeg path & polling defaults
 ```
 
-## Disclaimer
+---
 
-This tool only downloads content you already have a share link for. Make
-sure you have the right to download and use any content you fetch with it.
+## ⚠️ Disclaimer
+
+`teradl` only downloads content behind links you already have access to.
+You're responsible for having the right to download and use anything you
+fetch with it.
+
+---
+
+<div align="center">
+
+MIT © [Your Name](https://github.com/yourusername) — issues and PRs welcome
+
+</div>
