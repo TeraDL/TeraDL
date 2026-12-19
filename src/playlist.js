@@ -29,11 +29,14 @@ async function getSegmentMetadata(m3u8Url) {
       }
       const parsedUrl = new URL(url);
       const params = querystring.parse(parsedUrl.search.slice(1));
-      const match = url.match(/_1138_(\d+)_ts/);
-      const groupId = match ? `_1138_${match[1]}_ts` : `unknown_${index}`;
+      // Several byte ranges can refer to the same TS object. The first
+      // number identifies the transcode, the second is the playback order.
+      const match = parsedUrl.pathname.match(/_\d+_(\d+)_ts(?=\/|$)/);
+      const groupId = match ? parsedUrl.pathname : `unknown_${index}`;
       return {
         url,
         groupId,
+        order: match ? Number(match[1]) : 0,
         duration: seg.duration || 30, // Assume 30s if not specified
         size: parseInt(params.size || 0, 10),
         range: params.range || '0-0'
@@ -54,7 +57,7 @@ function updateRangeInUrl(rawUrl) {
 
     const updatedQuery = queryString
       .split('&')
-      .map(param => (param.startsWith('range=') ? 'range=1-9999999999' : param))
+      .map(param => (param.startsWith('range=') ? 'range=0-9999999999' : param))
       .join('&');
 
     return `${baseUrl}?${updatedQuery}`;
@@ -82,12 +85,16 @@ async function listSegmentUrlsUntilRepeat(m3u8Url, repeatCount = 3, maxAttempts 
       continue;
     }
 
-    segments.forEach(segment => {
-      if (!groupCounts[segment.groupId]) {
-        groupCounts[segment.groupId] = { count: 0, url: segment.url };
+    // Count appearances across playlist polls, not ranges within one poll.
+    const seen = new Set();
+    for (const { groupId, order, url } of segments) {
+      if (seen.has(groupId)) continue;
+      seen.add(groupId);
+      if (!groupCounts[groupId]) {
+        groupCounts[groupId] = { count: 0, url, order };
       }
-      groupCounts[segment.groupId].count += 1;
-    });
+      groupCounts[groupId].count++;
+    }
 
     allGroupsReached = Object.values(groupCounts).length > 0 &&
       Object.values(groupCounts).every(g => g.count >= repeatCount);
@@ -95,11 +102,7 @@ async function listSegmentUrlsUntilRepeat(m3u8Url, repeatCount = 3, maxAttempts 
 
   logMessage(`Group repeat summary (repeatCount=${repeatCount}):`, 'success');
 
-  const sortedGroups = Object.entries(groupCounts).sort(([a], [b]) => {
-    const numA = parseInt(a.match(/_1138_(\d+)_ts/)?.[1] || '0', 10);
-    const numB = parseInt(b.match(/_1138_(\d+)_ts/)?.[1] || '0', 10);
-    return numA - numB;
-  });
+  const sortedGroups = Object.entries(groupCounts).sort(([, a], [, b]) => a.order - b.order);
 
   const modifiedUrls = [];
   sortedGroups.forEach(([groupId, info], idx) => {
