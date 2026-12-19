@@ -66,7 +66,8 @@ function updateRangeInUrl(rawUrl) {
 // Poll the M3U8 playlist, collecting segment groups until each has repeated
 // `repeatCount` times (a signal the live playlist has fully surfaced all
 // segments), then download and combine them into `outputFile`.
-async function listSegmentUrlsUntilRepeat(m3u8Url, repeatCount = 3, maxAttempts = 1000, outputFile) {
+async function listSegmentUrlsUntilRepeat(m3u8Url, repeatCount = 3, maxAttempts = 1000, outputFile, options = {}) {
+  let emptyPolls = 0;
   const groupCounts = {};
   let attempt = 0;
   let allGroupsReached = false;
@@ -76,6 +77,10 @@ async function listSegmentUrlsUntilRepeat(m3u8Url, repeatCount = 3, maxAttempts 
     logMessage(`Attempt ${attempt}: Fetching segments...`, 'progress');
     const segments = await getSegmentMetadata(m3u8Url);
 
+    emptyPolls = segments.length ? 0 : emptyPolls + 1;
+    if (emptyPolls && emptyPolls >= options.maxEmptyPolls) {
+      throw new Error('No segments in consecutive playlist polls.');
+    }
     if (!segments.length) {
       logMessage('No segments found in playlist.', 'error');
       await new Promise(resolve => setTimeout(resolve, 2000));
@@ -108,8 +113,6 @@ async function listSegmentUrlsUntilRepeat(m3u8Url, repeatCount = 3, maxAttempts 
     modifiedUrls.push(modifiedUrl);
 
     console.log(`[${idx + 1}] ${groupId} - seen ${info.count} times`);
-    console.log(`  Original: ${originalUrl}`);
-    console.log(`  Modified: ${modifiedUrl}`);
   });
 
   // Use the resolved output filename (webpage title, custom -o path, or

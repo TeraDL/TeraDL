@@ -66,6 +66,25 @@ npx playwright install chromium
 teradl "<terabox-share-url>" [-o <file-or-folder>]
 ```
 
+### Pick videos from a public share
+
+```bash
+teradl --pick "<terabox-share-url>" -o ./videos
+```
+
+Use ↑/↓ to move, → to open a folder and ← to go back. Space marks or
+unmarks videos across folders. Press Enter to download the marked videos
+or Q to cancel. You can also type a list like `1,3-5` and press Enter.
+The picker shows original sizes, modification dates and durations when available.
+
+`--pick` requires an interactive terminal and uses a directory for `-o`.
+Each selection gets a timestamped MP4. Downloads require both `ffmpeg` and
+`ffprobe` for remuxing and duration checks. Only publicly playable video streams are supported.
+Add `--check` to match player requests to selected file IDs without saving
+videos. This checks selection only, not whether the video will play.
+
+### Single video
+
 <table>
 <tr><td>
 
