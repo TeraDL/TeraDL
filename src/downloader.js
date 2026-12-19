@@ -1,5 +1,6 @@
 'use strict';
 
+const { pipeline } = require('stream/promises');
 const fetch = require('node-fetch');
 const ffmpeg = require('fluent-ffmpeg');
 const fsSync = require('fs');
@@ -11,6 +12,17 @@ ffmpeg.setFfmpegPath(FFMPEG_PATH);
 // Download and combine TS segment files from an array of URLs into a
 // single output file (via ffmpeg concat + stream copy).
 async function downloadAndCombineTS(urls, outputFile) {
+  const destination = path.dirname(outputFile);
+  fsSync.mkdirSync(destination, { recursive: true });
+  const dir = fsSync.mkdtempSync(path.join(destination, '.teradl-segments-'));
+  try {
+    await combine(urls, outputFile, dir);
+  } finally {
+    fsSync.rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+async function combine(urls, outputFile, dir) {
   const tsFiles = [];
   const total = urls.length;
   const progress = Array(total).fill('[__________]');
@@ -33,35 +45,24 @@ async function downloadAndCombineTS(urls, outputFile) {
     urls.map(async (url, i) => {
       const inputFile = `downloaded_${i}.ts`;
       try {
-        const response = await fetch(url);
+        const response = await fetch(url, { timeout: 60000 });
         if (!response.ok) throw new Error(`Failed to fetch: ${response.statusText}`);
         const totalSize = Number(response.headers.get('content-length')) || 0;
         let downloaded = 0;
         let lastPercent = 0;
 
-        await new Promise((resolve, reject) => {
-          const fileStream = fsSync.createWriteStream(inputFile);
-          response.body.on('data', chunk => {
-            downloaded += chunk.length;
-            if (totalSize > 0) {
-              const percent = Math.min(100, Math.floor((downloaded / totalSize) * 100));
-              if (percent - lastPercent >= 10 || percent === 100) {
-                lastPercent = percent;
-                updateProgress(i, percent);
-              }
+        response.body.on('data', chunk => {
+          downloaded += chunk.length;
+          if (totalSize > 0) {
+            const percent = Math.min(100, Math.floor((downloaded / totalSize) * 100));
+            if (percent - lastPercent >= 10) {
+              lastPercent = percent;
+              updateProgress(i, percent);
             }
-          });
-          response.body.on('end', () => {
-            updateProgress(i, 100);
-            resolve();
-          });
-          response.body.on('error', err => {
-            updateProgress(i, 0);
-            reject(err);
-          });
-          response.body.pipe(fileStream);
+          }
         });
-
+        await pipeline(response.body, fsSync.createWriteStream(path.join(dir, inputFile)));
+        updateProgress(i, 100);
         tsFiles[i] = inputFile;
       } catch (err) {
         updateProgress(i, 0);
@@ -70,24 +71,18 @@ async function downloadAndCombineTS(urls, outputFile) {
     })
   );
 
-  process.stdout.write(`\nAll segments downloaded (${tsFiles.filter(Boolean).length}/${total}).\n`);
-
-  if (tsFiles.length === 0) {
-    console.log('No files to combine.');
-    return;
+  if (!total || tsFiles.filter(Boolean).length !== total) {
+    throw new Error('Missing video segments.');
   }
+  process.stdout.write(`\nAll segments downloaded (${total}/${total}).\n`);
 
   const concatList = tsFiles.map(f => `file '${f}'`).join('\n');
-  fsSync.writeFileSync('concat_list.txt', concatList);
-
-  const outDir = path.dirname(outputFile);
-  if (outDir && outDir !== '.' && !fsSync.existsSync(outDir)) {
-    fsSync.mkdirSync(outDir, { recursive: true });
-  }
+  const manifest = path.join(dir, 'concat_list.txt');
+  fsSync.writeFileSync(manifest, concatList);
 
   await new Promise((resolve, reject) => {
     ffmpeg()
-      .input('concat_list.txt')
+      .input(manifest)
       .inputOptions(['-f', 'concat', '-safe', '0'])
       .outputOptions('-c copy')
       .on('end', () => {
@@ -99,9 +94,6 @@ async function downloadAndCombineTS(urls, outputFile) {
           } else {
             logVideoMetadata(metadata);
           }
-
-          tsFiles.forEach(f => fsSync.unlinkSync(f));
-          fsSync.unlinkSync('concat_list.txt');
 
           resolve();
         });
